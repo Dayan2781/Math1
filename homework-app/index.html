@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Гэрийн даалгаврын бүртгэл</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2430; --muted:#667085; --line:#e3e6eb;
+          --accent:#1f5fbf; --accent-soft:#e8f0fc; --ok:#1a7f4b; --ok-soft:#e4f4ec; --warn:#b54708; --warn-soft:#fdf0e3; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header .who { color:var(--muted); font-size:14px; }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
+  .narrow { max-width:420px; margin:48px auto; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input[type=text], input[type=password], input[type=number], textarea, select {
+    width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; color:inherit; }
+  input:focus, textarea:focus, select:focus { outline:2px solid var(--accent-soft); border-color:var(--accent); }
+  textarea { min-height:140px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:13px; }
+  button { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
+  button:hover { border-color:#c5cad3; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover { filter:brightness(1.07); }
+  button.link { border:none; background:none; color:var(--accent); padding:0; }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .row > .grow { flex:1; }
+  .muted { color:var(--muted); }
+  .small { font-size:13px; }
+  .err { color:var(--bad); margin-top:10px; min-height:1em; }
+  .courses { display:grid; gap:10px; }
+  .course-btn { text-align:left; padding:14px 16px; border-radius:9px; }
+  .course-btn b { display:block; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th { font-size:13px; color:var(--muted); font-weight:600; }
+  td.num, th.num { text-align:center; width:56px; }
+  td.chk, th.chk { text-align:center; width:90px; }
+  td.pct, th.pct { width:130px; }
+  input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
+  .pct input { width:80px; display:inline-block; }
+  tr.done td { background:#fafcff; }
+  tr.picked td { background:var(--warn-soft); }
+  .stat { display:flex; gap:24px; flex-wrap:wrap; align-items:center; }
+  .stat .big { font-size:28px; font-weight:700; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; flex:1; min-width:160px; }
+  .bar > div { height:100%; background:var(--accent); }
+  .bar.ok > div { background:var(--ok); }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .pill.ok { background:var(--ok-soft); color:var(--ok); }
+  .pill.warn { background:var(--warn-soft); color:var(--warn); }
+  .pill.info { background:var(--accent-soft); color:var(--accent); }
+  .pill.none { background:var(--line); color:var(--muted); }
+  .saved { font-size:12px; color:var(--ok); }
+  .notice { padding:12px 14px; border-radius:8px; background:var(--warn-soft); color:var(--warn); margin-bottom:14px; }
+  .notice.ok { background:var(--ok-soft); color:var(--ok); }
+  .tabs { display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
+  .tabs button.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .grid-wrap { overflow-x:auto; }
+  .grid td, .grid th { padding:6px 6px; font-size:13px; white-space:nowrap; }
+  .grid td.c { text-align:center; min-width:34px; }
+  .grid td.c.y { background:var(--ok-soft); color:var(--ok); font-weight:600; }
+  .grid td.c.pk { outline:2px solid var(--warn); outline-offset:-2px; }
+  .grid tr:hover td { background:#f3f6fb; }
+  .grid tr.sel td { background:var(--accent-soft); }
+  dialog { border:none; border-radius:12px; padding:0; width:min(520px, 94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(15,23,42,.45); }
+  dialog .card { margin:0; border:none; }
+  .picked-task { font-size:22px; font-weight:700; color:var(--warn); margin:6px 0 2px; }
+  footer { text-align:center; margin:30px 0; }
+  @media (max-width:600px) { td.pct, th.pct { width:96px; } .pct input { width:64px; } th, td { padding:8px 6px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Гэрийн даалгаврын бүртгэл</h1>
+  <span class="who" id="who"></span>
+  <button id="logout" hidden>Гарах</button>
+</header>
+<main id="app"></main>
+<footer><button class="link small" id="modeLink"></button></footer>
+
+<dialog id="dlg"><div class="card" id="dlgBody"></div></dialog>
+
+<script>
+// ---- Тохиргоо (Supabase "Math1" төсөл) ----
+const SB_URL = "https://mnhnajyspzktknyvhtgy.supabase.co";
+const SB_KEY = "sb_publishable_RCf8QhasWZ2nYZp9uYENdQ_zxiI6-Rd";
+
+async function rpc(fn, args) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SB_KEY },
+    body: JSON.stringify(args || {})
+  });
+  const txt = await r.text();
+  const data = txt ? JSON.parse(txt) : null;
+  if (!r.ok) throw new Error((data && (data.message || data.hint)) || `Алдаа (${r.status})`);
+  return data;
+}
+
+const $ = (s, el = document) => el.querySelector(s);
+const app = $("#app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const h = (html) => { app.innerHTML = html; };
+const store = sessionStorage;
+const isTeacher = () => location.hash.startsWith("#teacher");
+
+function setHeader(text, showLogout) {
+  $("#who").textContent = text || "";
+  $("#logout").hidden = !showLogout;
+}
+$("#logout").onclick = () => { store.clear(); route(); };
+$("#modeLink").onclick = () => { location.hash = isTeacher() ? "" : "#teacher"; };
+window.addEventListener("hashchange", route);
+
+function route() {
+  $("#modeLink").textContent = isTeacher() ? "Оюутны хэсэг рүү" : "Багшийн хэсэг";
+  if (isTeacher()) return store.getItem("tpass") ? teacherHome() : teacherLogin();
+  return store.getItem("sisi") ? studentCourses() : studentLogin();
+}
+
+// =================== ОЮУТАН ===================
+function studentLogin(msg) {
+  setHeader("", false);
+  h(`<div class="card narrow">
+      <h2>Оюутан нэвтрэх</h2>
+      <form id="f">
+        <label for="sisi">SISI код</label>
+        <input id="sisi" type="text" autocomplete="username" placeholder="жишээ: 23B1NUM0123" autofocus required>
+        <div class="err" id="err">${esc(msg)}</div>
+        <button class="primary" style="width:100%;margin-top:6px">Нэвтрэх</button>
+      </form>
+    </div>`);
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const sisi = $("#sisi").value.trim();
+    try {
+      const list = await rpc("hw_student_courses", { p_sisi: sisi });
+      if (!list.length) { $("#err").textContent = "Энэ SISI код аль ч хичээлд бүртгэлгүй байна. Багшдаа хандана уу."; return; }
+      store.setItem("sisi", sisi);
+      studentCourses(list);
+    } catch (ex) { $("#err").textContent = ex.message; }
+  };
+}
+
+async function studentCourses(list) {
+  const sisi = store.getItem("sisi");
+  try { list = list || await rpc("hw_student_courses", { p_sisi: sisi }); }
+  catch (ex) { return studentLogin(ex.message); }
+  if (!list.length) { store.removeItem("sisi"); return studentLogin("Бүртгэл олдсонгүй."); }
+  setHeader(`${list[0].student_name || ""} · ${sisi.toUpperCase()}`, true);
+  h(`<div class="card narrow">
+      <h2>Хичээлээ сонгоно уу</h2>
+      <div class="courses">${list.map(c => `<button class="course-btn" data-id="${c.course_id}">
+          <b>${esc(c.name)}</b><span class="muted small">${esc(c.code)}</span></button>`).join("")}</div>
+    </div>`);
+  app.querySelectorAll(".course-btn").forEach(b => b.onclick = () => studentTasks(+b.dataset.id));
+}
+
+async function studentTasks(courseId) {
+  const sisi = store.getItem("sisi");
+  let d;
+  try { d = await rpc("hw_student_tasks", { p_sisi: sisi, p_course: courseId }); }
+  catch (ex) { return studentLogin(ex.message); }
+  const c = d.course, locked = !!d.check;
+  setHeader(`${d.student.name || ""} · ${d.student.sisi}`, true);
+
+  const render = () => {
+    const done = d.tasks.filter(t => t.done).length;
+    const pct = Math.min(100, Math.round(done / c.required * 100));
+    let notice = "";
+    if (d.check && d.check.graded)
+      notice = `<div class="notice ok">Шалгалтаар <b>${d.check.task}-р даалгавар</b> шалгагдсан. Гүйцэтгэл: <b>${d.check.result ?? "–"}%</b>, оноо: <b>${d.check.score ?? "–"} / ${c.points}</b>${d.check.note ? `<br>Тайлбар: ${esc(d.check.note)}` : ""}</div>`;
+    else if (d.check)
+      notice = `<div class="notice">Шалгалтад таны <b>${d.check.task}-р даалгаврыг</b> сонгосон. Жагсаалтыг одоо өөрчлөх боломжгүй.</div>`;
+    h(`<div class="row" style="margin-bottom:12px"><button id="back">← Хичээлүүд</button></div>
+      <div class="card">
+        <h2>${esc(c.name)} <span class="muted small">${esc(c.code)}</span></h2>
+        <p class="muted small" style="margin-top:0">Нийт ${c.task_count} даалгавраас дурын <b>${c.required}</b>-ийг хийж, улирлын шалгалтын үеэр шалгуулан <b>${c.points}</b> оноо авна.
+        Шалгахдаа таны хийсэн гэж тэмдэглэсэн даалгавраас аль нэгийг сонгож шалгана. Иймд үнэхээр хийсэн даалгавраа л тэмдэглээрэй.</p>
+        ${notice}
+        <div class="stat">
+          <div><div class="big">${done} / ${c.required}</div><div class="muted small">хийсэн даалгавар</div></div>
+          <div class="bar ${done >= c.required ? "ok" : ""}"><div style="width:${pct}%"></div></div>
+          ${done >= c.required ? `<span class="pill ok">Шаардлага хангасан</span>` : `<span class="pill warn">${c.required - done} дутуу</span>`}
+        </div>
+      </div>
+      <div class="card" style="padding:6px 10px">
+        <table>
+          <thead><tr><th class="num">№</th><th>Даалгавар</th><th class="chk">Хийсэн</th><th class="pct">Хэдэн хувь</th></tr></thead>
+          <tbody>${d.tasks.map(t => `<tr class="${t.done ? "done" : ""} ${d.check && d.check.task === t.task ? "picked" : ""}" data-task="${t.task}">
+              <td class="num">${t.task}</td>
+              <td>${esc(t.title)}</td>
+              <td class="chk"><input type="checkbox" ${t.done ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="${t.task}-р даалгавар хийсэн"></td>
+              <td class="pct"><input type="number" min="1" max="100" step="1" value="${t.done ? (t.percent ?? "") : ""}"
+                   ${!t.done || locked ? "disabled" : ""} placeholder="%" aria-label="Гүйцэтгэлийн хувь"> % <span class="saved"></span></td>
+            </tr>`).join("")}</tbody>
+        </table>
+      </div>`);
+    $("#back").onclick = () => studentCourses();
+    app.querySelectorAll("tbody tr").forEach(tr => {
+      const t = d.tasks.find(x => x.task === +tr.dataset.task);
+      const cb = $("input[type=checkbox]", tr), num = $("input[type=number]", tr), ok = $(".saved", tr);
+      const save = async () => {
+        let p = num.value === "" ? null : Math.max(1, Math.min(100, Math.round(+num.value)));
+        if (cb.checked && p === null) p = 100;
+        try {
+          await rpc("hw_student_save", { p_sisi: sisi, p_course: courseId, p_task: t.task, p_done: cb.checked, p_percent: cb.checked ? p : null });
+          const wasDone = t.done;
+          t.done = cb.checked; t.percent = cb.checked ? p : null;
+          if (wasDone !== t.done) render(); else { num.value = p ?? ""; ok.textContent = "✓ хадгалсан"; setTimeout(() => ok.textContent = "", 1500); }
+        } catch (ex) { alert(ex.message); studentTasks(courseId); }
+      };
+      cb.onchange = save;
+      num.onchange = save;
+    });
+  };
+  render();
+}
+
+// =================== БАГШ ===================
+const tp = () => store.getItem("tpass");
+
+function teacherLogin(msg) {
+  setHeader("Багш", false);
+  h(`<div class="card narrow">
+      <h2>Багш нэвтрэх</h2>
+      <form id="f">
+        <label for="pw">Нууц үг</label>
+        <input id="pw" type="password" autocomplete="current-password" autofocus required>
+        <div class="err" id="err">${esc(msg)}</div>
+        <button class="primary" style="width:100%;margin-top:6px">Нэвтрэх</button>
+      </form>
+    </div>`);
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    try { await rpc("hw_t_login", { p_pass: $("#pw").value }); store.setItem("tpass", $("#pw").value); teacherHome(); }
+    catch (ex) { $("#err").textContent = ex.message; }
+  };
+}
+
+async function teacherCall(fn, args) {
+  try { return await rpc(fn, { p_pass: tp(), ...args }); }
+  catch (ex) {
+    if (/нууц үг буруу/i.test(ex.message)) { store.removeItem("tpass"); teacherLogin(ex.message); throw ex; }
+    alert(ex.message); throw ex;
+  }
+}
+
+async function teacherHome() {
+  setHeader("Багш", true);
+  const courses = await teacherCall("hw_t_courses");
+  const cur = +store.getItem("tcourse") || (courses[0] && courses[0].id);
+  h(`<div class="card">
+      <div class="row">
+        <div class="grow"><label for="csel" style="margin-top:0">Хичээл</label>
+          <select id="csel">${courses.map(c => `<option value="${c.id}" ${c.id === cur ? "selected" : ""}>${esc(c.name)} (${esc(c.code)}) · ${c.students} оюутан${c.active ? "" : " · хаалттай"}</option>`).join("")}</select></div>
+        <div style="align-self:flex-end" class="row">
+          <button id="newC">+ Шинэ хичээл</button>
+          <button id="editC" ${courses.length ? "" : "disabled"}>Тохиргоо</button>
+          <button id="pwC">Нууц үг солих</button>
+        </div>
+      </div>
+    </div>
+    <div id="course"></div>`);
+  $("#newC").onclick = () => courseDialog(null);
+  $("#editC").onclick = () => courseDialog(courses.find(c => c.id === +$("#csel").value));
+  $("#pwC").onclick = passwordDialog;
+  $("#csel").onchange = () => { store.setItem("tcourse", $("#csel").value); teacherCourse(courses.find(c => c.id === +$("#csel").value)); };
+  if (!courses.length) $("#course").innerHTML = `<div class="card muted">Хичээл алга. “+ Шинэ хичээл” дарж нэмнэ үү.</div>`;
+  else teacherCourse(courses.find(c => c.id === cur) || courses[0]);
+}
+
+function scoreSuggest(c, doneCount, result) {
+  // Санал болгох оноо: шаардлагатай тоогоор хийсэн бол бүтэн, дутуу бол хувь тэнцүүлэн; шалгасан даалгаврын гүйцэтгэлээр үржүүлнэ
+  const ratio = Math.min(doneCount, c.required) / c.required;
+  return Math.round(c.points * ratio * (result / 100) * 10) / 10;
+}
+
+async function teacherCourse(c, keepTab) {
+  const box = $("#course");
+  const rows = await teacherCall("hw_t_overview", { p_course: c.id });
+  const tab = keepTab || store.getItem("ttab") || "check";
+  const tasks = Array.from({ length: c.task_count }, (_, i) => i + 1);
+  const doneCount = r => Object.keys(r.marks).length;
+
+  box.innerHTML = `<div class="tabs">
+      <button data-t="check">Шалгах</button><button data-t="grid">Нэгтгэл</button><button data-t="students">Оюутны жагсаалт</button>
+    </div><div id="tabBody"></div>`;
+  box.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("on", b.dataset.t === tab);
+    b.onclick = () => { store.setItem("ttab", b.dataset.t); teacherCourse(c, b.dataset.t); }; });
+  const body = $("#tabBody");
+
+  if (tab === "check") {
+    body.innerHTML = `<div class="card">
+        <input id="q" type="text" placeholder="SISI код эсвэл нэрээр хайх…" autofocus>
+        <div class="grid-wrap" style="margin-top:12px"><table><thead><tr><th>Оюутан</th><th>SISI</th><th>Хийсэн</th><th>Шалгалт</th><th></th></tr></thead>
+          <tbody id="tb"></tbody></table></div>
+      </div>`;
+    const draw = () => {
+      const q = $("#q").value.trim().toLowerCase();
+      const list = rows.filter(r => !q || r.sisi.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q));
+      $("#tb").innerHTML = list.map(r => {
+        const n = doneCount(r), k = r.check;
+        const st = !k ? `<span class="pill none">шалгаагүй</span>`
+          : k.graded ? `<span class="pill ok">${k.task}-р · ${k.score} оноо</span>` : `<span class="pill warn">${k.task}-р сонгосон</span>`;
+        return `<tr><td>${esc(r.name)}</td><td>${esc(r.sisi)}</td>
+          <td><span class="pill ${n >= c.required ? "ok" : "warn"}">${n} / ${c.required}</span></td><td>${st}</td>
+          <td><button class="primary" data-s="${esc(r.sisi)}">Шалгах</button></td></tr>`;
+      }).join("") || `<tr><td colspan="5" class="muted">Олдсонгүй</td></tr>`;
+      $("#tb").querySelectorAll("button[data-s]").forEach(b => b.onclick = () => checkDialog(c, rows.find(r => r.sisi === b.dataset.s)));
+    };
+    $("#q").oninput = draw; draw();
+  }
+
+  if (tab === "grid") {
+    const graded = rows.filter(r => r.check && r.check.graded).length;
+    const enough = rows.filter(r => doneCount(r) >= c.required).length;
+    body.innerHTML = `<div class="card">
+        <div class="row"><div class="grow muted small">Нийт ${rows.length} оюутан · ${enough} нь ${c.required}+ даалгавар тэмдэглэсэн · ${graded} нь шалгагдсан.
+          Ногоон нүдэнд оюутны өгсөн хувь, хүрээтэй нүд нь шалгалтад сонгосон даалгавар.</div>
+          <button id="csv">CSV татах</button></div>
+        <div class="grid-wrap" style="margin-top:12px"><table class="grid">
+          <thead><tr><th>Оюутан</th><th>SISI</th>${tasks.map(t => `<th class="num">${t}</th>`).join("")}<th>Тоо</th><th>Шалгасан</th><th>Гүйцэтгэл</th><th>Оноо</th></tr></thead>
+          <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.sisi)}</td>
+              ${tasks.map(t => { const v = r.marks[t]; const pk = r.check && r.check.task === t;
+                return `<td class="c ${v !== undefined ? "y" : ""} ${pk ? "pk" : ""}">${v !== undefined ? (v ?? "✓") : ""}</td>`; }).join("")}
+              <td class="c">${doneCount(r)}</td><td class="c">${r.check ? r.check.task : ""}</td>
+              <td class="c">${r.check && r.check.result != null ? r.check.result + "%" : ""}</td><td class="c"><b>${r.check && r.check.score != null ? r.check.score : ""}</b></td></tr>`).join("")}</tbody>
+        </table></div></div>`;
+    $("#csv").onclick = () => {
+      const head = ["SISI", "Нэр", ...tasks.map(t => "ГД" + t), "Хийсэн тоо", "Шалгасан даалгавар", "Гүйцэтгэл %", "Оноо", "Тайлбар"];
+      const lines = rows.map(r => [r.sisi, r.name, ...tasks.map(t => r.marks[t] === undefined ? "" : (r.marks[t] ?? "✓")),
+        doneCount(r), r.check?.task ?? "", r.check?.result ?? "", r.check?.score ?? "", r.check?.note ?? ""]);
+      const csv = "\ufeff" + [head, ...lines].map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `${c.code}-gerin-daalgavar.csv`; a.click();
+    };
+  }
+
+  if (tab === "students") {
+    body.innerHTML = `<div class="card">
+        <h2>Оюутан нэмэх</h2>
+        <p class="muted small" style="margin-top:0">Мөр бүрт нэг оюутан: <code>SISI код, Нэр</code>. Excel-ээс хоёр баганыг хуулж буулгаж болно (таб эсвэл таслалаар тусгаарлана). Байгаа оюутны нэрийг шинэчилнэ.</p>
+        <textarea id="paste" placeholder="23B1NUM0001, Бат-Эрдэнэ Болд&#10;23B1NUM0002&#9;Сараа Ганбат"></textarea>
+        <div class="row" style="margin-top:10px"><button class="primary" id="add">Нэмэх</button><span id="addMsg" class="muted small"></span></div>
+      </div>
+      <div class="card"><h2>Бүртгэлтэй ${rows.length} оюутан</h2>
+        <table><thead><tr><th>SISI</th><th>Нэр</th><th></th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td>${esc(r.sisi)}</td><td>${esc(r.name)}</td><td style="text-align:right"><button class="link danger" data-s="${esc(r.sisi)}">Хасах</button></td></tr>`).join("")}
+        </tbody></table></div>`;
+    $("#add").onclick = async () => {
+      const list = $("#paste").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+        const parts = l.split(/\t|,|;/); return { sisi: parts[0].trim(), name: parts.slice(1).join(" ").trim() };
+      }).filter(r => r.sisi && !/^sisi/i.test(r.sisi));
+      if (!list.length) return;
+      const n = await teacherCall("hw_t_add_students", { p_course: c.id, p_rows: list });
+      $("#addMsg").textContent = `${n} оюутан нэмэгдлээ/шинэчлэгдлээ`;
+      setTimeout(() => teacherCourse(c, "students"), 700);
+    };
+    body.querySelectorAll("button[data-s]").forEach(b => b.onclick = async () => {
+      if (!confirm(`${b.dataset.s} оюутныг энэ хичээлээс хасах уу? Тэмдэглэл нь мөн устна.`)) return;
+      await teacherCall("hw_t_remove_student", { p_course: c.id, p_sisi: b.dataset.s }); teacherCourse(c, "students");
+    });
+  }
+}
+
+function openDlg(html) { $("#dlgBody").innerHTML = html; $("#dlg").showModal(); }
+function closeDlg() { $("#dlg").close(); }
+
+function checkDialog(c, r) {
+  const done = Object.keys(r.marks).map(Number).sort((a, b) => a - b);
+  const k = r.check;
+  const pickedHtml = () => {
+    const kk = r.check;
+    if (!kk) return `<p class="muted">Хийсэн гэж тэмдэглэсэн ${done.length} даалгавраас санамсаргүй нэгийг сонгоно.</p>
+        <div class="row"><button class="primary" id="pick" ${done.length ? "" : "disabled"}>🎲 Санамсаргүй сонгох</button>
+        <span class="muted small">эсвэл</span>
+        <select id="manual" style="width:auto"><option value="">гараар сонгох…</option>${done.map(t => `<option>${t}</option>`).join("")}</select></div>`;
+    const claimed = r.marks[kk.task];
+    const sug = scoreSuggest(c, done.length, kk.result ?? 100);
+    return `<div class="muted small">Шалгах даалгавар</div>
+      <div class="picked-task">${kk.task}-р даалгавар</div>
+      <div class="muted small">Оюутны өөрийн үнэлгээ: ${claimed ?? "–"}%</div>
+      <div class="row" style="margin-top:8px">
+        <div style="width:140px"><label>Гүйцэтгэл (%)</label><input id="res" type="number" min="0" max="100" value="${kk.result ?? 100}"></div>
+        <div style="width:140px"><label>Оноо (${c.points}-аас)</label><input id="sc" type="number" min="0" max="${c.points}" step="0.1" value="${kk.score ?? sug}"></div>
+      </div>
+      <p class="muted small" style="margin:6px 0 0">Санал болгох оноо = ${c.points} × min(хийсэн, ${c.required})/${c.required} × гүйцэтгэл. Хүссэнээрээ засаж болно.</p>
+      <label>Тайлбар</label><input id="note" type="text" value="${esc(kk.note || "")}">
+      <div class="row" style="margin-top:14px"><button class="primary" id="save">Хадгалах</button>
+        <button id="repick">Дахин сонгох</button><button class="danger" id="reset">Шалгалтыг цуцлах</button></div>`;
+  };
+  const draw = () => {
+    openDlg(`<div class="row"><h2 class="grow" style="margin:0">${esc(r.name)} <span class="muted small">${esc(r.sisi)}</span></h2><button id="x">✕</button></div>
+      <p>Хийсэн: <b>${done.length} / ${c.required}</b> ${done.length >= c.required ? `<span class="pill ok">хангасан</span>` : `<span class="pill warn">дутуу</span>`}</p>
+      <p class="small muted">${done.map(t => `${t}${r.marks[t] != null ? ` (${r.marks[t]}%)` : ""}`).join(", ") || "Тэмдэглэсэн даалгавар алга"}</p>
+      <div id="pickBox">${pickedHtml()}</div>`);
+    $("#x").onclick = () => { closeDlg(); teacherCourse(c); };
+    const doPick = async (task) => {
+      const t = await teacherCall("hw_t_pick", { p_course: c.id, p_sisi: r.sisi, p_task: task ?? null });
+      r.check = { task: t, result: null, score: null, note: null, graded: false }; draw();
+    };
+    if ($("#pick")) $("#pick").onclick = () => doPick(null);
+    if ($("#manual")) $("#manual").onchange = e => e.target.value && doPick(+e.target.value);
+    if ($("#res")) $("#res").oninput = () => { $("#sc").value = scoreSuggest(c, done.length, +$("#res").value || 0); };
+    if ($("#save")) $("#save").onclick = async () => {
+      await teacherCall("hw_t_grade", { p_course: c.id, p_sisi: r.sisi, p_result: Math.round(+$("#res").value),
+        p_score: +$("#sc").value, p_note: $("#note").value });
+      closeDlg(); teacherCourse(c);
+    };
+    if ($("#repick")) $("#repick").onclick = () => { if (confirm("Өөр даалгавар санамсаргүй сонгох уу?")) doPick(null); };
+    if ($("#reset")) $("#reset").onclick = async () => {
+      if (!confirm("Шалгалтыг цуцалбал оюутан жагсаалтаа дахин засах боломжтой болно. Цуцлах уу?")) return;
+      await teacherCall("hw_t_reset_check", { p_course: c.id, p_sisi: r.sisi }); r.check = null; draw();
+    };
+  };
+  draw();
+}
+
+function courseDialog(c) {
+  const titles = (c && c.task_titles) || [];
+  openDlg(`<h2>${c ? "Хичээлийн тохиргоо" : "Шинэ хичээл"}</h2>
+    <label>Хичээлийн код</label><input id="code" type="text" value="${esc(c?.code || "")}" placeholder="MATH101">
+    <label>Нэр</label><input id="name" type="text" value="${esc(c?.name || "")}" placeholder="Математик 1">
+    <div class="row">
+      <div class="grow"><label>Нийт даалгавар</label><input id="tc" type="number" min="1" max="60" value="${c?.task_count ?? 16}"></div>
+      <div class="grow"><label>Хийх ёстой</label><input id="rq" type="number" min="1" value="${c?.required ?? 9}"></div>
+      <div class="grow"><label>Оноо</label><input id="pt" type="number" min="0" step="0.5" value="${c?.points ?? 7}"></div>
+    </div>
+    <label>Даалгаврын нэрс (заавал биш, мөр бүрт нэг)</label>
+    <textarea id="tt" style="min-height:100px" placeholder="Хоосон бол “Гэрийн даалгавар 1, 2, …”">${esc(titles.join("\n"))}</textarea>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="act" ${c?.active === false ? "" : "checked"}> Оюутанд нээлттэй</label>
+    <div class="err" id="err"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="ok">Хадгалах</button><button id="cancel">Болих</button></div>`);
+  $("#cancel").onclick = closeDlg;
+  $("#ok").onclick = async () => {
+    const tt = $("#tt").value.split(/\r?\n/).map(s => s.trim());
+    while (tt.length && !tt[tt.length - 1]) tt.pop();
+    try {
+      const id = await rpc("hw_t_save_course", { p_pass: tp(), p_id: c?.id ?? null, p_code: $("#code").value, p_name: $("#name").value,
+        p_task_count: +$("#tc").value, p_required: +$("#rq").value, p_points: +$("#pt").value,
+        p_titles: tt.length ? tt : null, p_active: $("#act").checked });
+      store.setItem("tcourse", id); closeDlg(); teacherHome();
+    } catch (ex) { $("#err").textContent = ex.message; }
+  };
+}
+
+function passwordDialog() {
+  openDlg(`<h2>Нууц үг солих</h2>
+    <label>Шинэ нууц үг (8+ тэмдэгт)</label><input id="np" type="password" autocomplete="new-password">
+    <div class="err" id="err"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="ok">Солих</button><button id="cancel">Болих</button></div>`);
+  $("#cancel").onclick = closeDlg;
+  $("#ok").onclick = async () => {
+    try { await rpc("hw_t_set_password", { p_pass: tp(), p_new: $("#np").value }); store.setItem("tpass", $("#np").value); closeDlg(); alert("Нууц үг солигдлоо"); }
+    catch (ex) { $("#err").textContent = ex.message; }
+  };
+}
+
+route();
+</script>
+</body>
+</html>

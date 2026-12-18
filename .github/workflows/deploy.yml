@@ -47,6 +47,9 @@ jobs:
       - name: Build HTML
         run: pretext build html
 
+      - name: Add homework checker app (/homework/)
+        run: mkdir -p output/html/homework && cp homework-app/index.html output/html/homework/index.html
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: output/html
