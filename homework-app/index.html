@@ -166,7 +166,11 @@ async function studentCourses(list) {
 async function studentTasks(courseId) {
   const sisi = store.getItem("sisi");
   let d;
-  try { d = await rpc("hw_student_tasks", { p_sisi: sisi, p_course: courseId }); }
+  let w;
+  try {
+    [d, w] = await Promise.all([rpc("hw_student_tasks", { p_sisi: sisi, p_course: courseId }),
+                                rpc("hw_student_w_info", { p_sisi: sisi, p_course: courseId })]);
+  }
   catch (ex) { return studentLogin(ex.message); }
   const c = d.course, locked = !!d.check;
   setHeader(`${d.student.name || ""} · ${d.student.sisi}`, true);
@@ -191,6 +195,12 @@ async function studentTasks(courseId) {
           ${done >= c.required ? `<span class="pill ok">Шаардлага хангасан</span>` : `<span class="pill warn">${c.required - done} дутуу</span>`}
         </div>
       </div>
+      <div class="card row" style="padding:14px 20px">
+        <div class="grow small">${w.request
+          ? `<span class="pill info">W хүсэлт илгээсэн</span> <span class="muted">${new Date(w.request.created_at).toLocaleString("mn-MN")}</span>`
+          : `<span class="muted">Хичээлээ үргэлжлүүлэх боломжгүй бол W үнэлгээ тавиулах хүсэлт гаргаж болно.</span>`}</div>
+        <button id="wBtn">W үнэлгээ тавиулах хүсэлт</button>
+      </div>
       <div class="card" style="padding:6px 10px">
         <table>
           <thead><tr><th class="num">№</th><th>Даалгавар</th><th class="chk">Хийсэн</th><th class="pct">Хэдэн хувь</th></tr></thead>
@@ -204,6 +214,7 @@ async function studentTasks(courseId) {
         </table>
       </div>`);
     $("#back").onclick = () => studentCourses();
+    $("#wBtn").onclick = () => wDialog(sisi, courseId, w, () => studentTasks(courseId));
     app.querySelectorAll("tbody tr").forEach(tr => {
       const t = d.tasks.find(x => x.task === +tr.dataset.task);
       const cb = $("input[type=checkbox]", tr), num = $("input[type=number]", tr), ok = $(".saved", tr);
@@ -222,6 +233,36 @@ async function studentTasks(courseId) {
     });
   };
   render();
+}
+
+function wDialog(sisi, courseId, w, onDone) {
+  const rule = `<div class="small" style="white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px">${esc(w.rule || "Журмын заалтыг багш оруулаагүй байна.")}</div>`;
+  if (w.request) {
+    openDlg(`<h2>W үнэлгээ тавиулах хүсэлт</h2>${rule}
+      <div class="notice ok" style="margin-top:14px">Та ${esc(new Date(w.request.created_at).toLocaleString("mn-MN"))}-нд хүсэлт илгээсэн байна.${w.request.reason ? `<br>Шалтгаан: ${esc(w.request.reason)}` : ""}</div>
+      <p class="small muted">Хэрэв хүсэлтээ бичгээр өгөөгүй бол багшид бичгээр заавал өгнө үү.</p>
+      <div class="row"><button id="cancel">Хаах</button></div>`);
+    $("#cancel").onclick = closeDlg; return;
+  }
+  openDlg(`<h2>W үнэлгээ тавиулах хүсэлт</h2>${rule}
+    <div class="row" style="margin-top:14px"><button class="primary" id="go">Хүсэлт гаргах</button><button id="cancel">Болих</button></div>`);
+  $("#cancel").onclick = closeDlg;
+  $("#go").onclick = () => {
+    openDlg(`<h2>Хүсэлтээ баталгаажуулна уу</h2>
+      <div class="notice"><b>Анхааруулга.</b> Хэрэв та өмнө нь бичгээр хүсэлт өгсөн бол энд мөн илгээнэ.
+        Хэрэв хүсэлт өгөөгүй бол энд илгээхээс гадна <b>бичгээр багшид заавал өгнө</b>. Илгээсэн хүсэлтийг буцаах боломжгүй.</div>
+      <label for="wr">Шалтгаан (заавал биш)</label><textarea id="wr" style="min-height:80px;font-family:inherit;font-size:14px"></textarea>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" id="wok"> Анхааруулгыг уншиж ойлгосон</label>
+      <div class="err" id="err"></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="send" disabled>Тийм, хүсэлт илгээх</button><button id="cancel">Болих</button></div>`);
+    $("#cancel").onclick = closeDlg;
+    $("#wok").onchange = () => { $("#send").disabled = !$("#wok").checked; };
+    $("#send").onclick = async () => {
+      $("#send").disabled = true;
+      try { await rpc("hw_student_w_request", { p_sisi: sisi, p_course: courseId, p_reason: $("#wr").value }); closeDlg(); onDone(); }
+      catch (ex) { $("#err").textContent = ex.message; $("#send").disabled = false; }
+    };
+  };
 }
 
 // =================== БАГШ ===================
@@ -310,7 +351,7 @@ async function teacherCourse(c, keepTab) {
         const n = doneCount(r), k = r.check;
         const st = !k ? `<span class="pill none">шалгаагүй</span>`
           : k.graded ? `<span class="pill ok">${k.task}-р · ${k.score} оноо</span>` : `<span class="pill warn">${k.task}-р сонгосон</span>`;
-        return `<tr><td>${esc(r.name)}</td><td>${esc(r.sisi)}</td>
+        return `<tr><td>${esc(r.name)}${r.w ? ` <span class="pill info">W хүсэлт</span>` : ""}</td><td>${esc(r.sisi)}</td>
           <td><span class="pill ${n >= c.required ? "ok" : "warn"}">${n} / ${c.required}</span></td><td>${st}</td>
           <td><button class="primary" data-s="${esc(r.sisi)}">Шалгах</button></td></tr>`;
       }).join("") || `<tr><td colspan="5" class="muted">Олдсонгүй</td></tr>`;
@@ -323,21 +364,22 @@ async function teacherCourse(c, keepTab) {
     const graded = rows.filter(r => r.check && r.check.graded).length;
     const enough = rows.filter(r => doneCount(r) >= c.required).length;
     body.innerHTML = `<div class="card">
-        <div class="row"><div class="grow muted small">Нийт ${rows.length} оюутан · ${enough} нь ${c.required}+ даалгавар тэмдэглэсэн · ${graded} нь шалгагдсан.
+        <div class="row"><div class="grow muted small">Нийт ${rows.length} оюутан · ${rows.filter(r => r.w).length} W хүсэлт · ${enough} нь ${c.required}+ даалгавар тэмдэглэсэн · ${graded} нь шалгагдсан.
           Ногоон нүдэнд оюутны өгсөн хувь, хүрээтэй нүд нь шалгалтад сонгосон даалгавар.</div>
           <button id="csv">CSV татах</button></div>
         <div class="grid-wrap" style="margin-top:12px"><table class="grid">
-          <thead><tr><th>Оюутан</th><th>SISI</th>${tasks.map(t => `<th class="num">${t}</th>`).join("")}<th>Тоо</th><th>Шалгасан</th><th>Гүйцэтгэл</th><th>Оноо</th></tr></thead>
+          <thead><tr><th>Оюутан</th><th>SISI</th>${tasks.map(t => `<th class="num">${t}</th>`).join("")}<th>Тоо</th><th>Шалгасан</th><th>Гүйцэтгэл</th><th>Оноо</th><th>W</th></tr></thead>
           <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.sisi)}</td>
               ${tasks.map(t => { const v = r.marks[t]; const pk = r.check && r.check.task === t;
                 return `<td class="c ${v !== undefined ? "y" : ""} ${pk ? "pk" : ""}">${v !== undefined ? (v ?? "✓") : ""}</td>`; }).join("")}
               <td class="c">${doneCount(r)}</td><td class="c">${r.check ? r.check.task : ""}</td>
-              <td class="c">${r.check && r.check.result != null ? r.check.result + "%" : ""}</td><td class="c"><b>${r.check && r.check.score != null ? r.check.score : ""}</b></td></tr>`).join("")}</tbody>
+              <td class="c">${r.check && r.check.result != null ? r.check.result + "%" : ""}</td><td class="c"><b>${r.check && r.check.score != null ? r.check.score : ""}</b></td><td class="c">${r.w ? "W" : ""}</td></tr>`).join("")}</tbody>
         </table></div></div>`;
     $("#csv").onclick = () => {
-      const head = ["SISI", "Нэр", ...tasks.map(t => "ГД" + t), "Хийсэн тоо", "Шалгасан даалгавар", "Гүйцэтгэл %", "Оноо", "Тайлбар"];
+      const head = ["SISI", "Нэр", ...tasks.map(t => "ГД" + t), "Хийсэн тоо", "Шалгасан даалгавар", "Гүйцэтгэл %", "Оноо", "Тайлбар", "W хүсэлт", "W шалтгаан"];
       const lines = rows.map(r => [r.sisi, r.name, ...tasks.map(t => r.marks[t] === undefined ? "" : (r.marks[t] ?? "✓")),
-        doneCount(r), r.check?.task ?? "", r.check?.result ?? "", r.check?.score ?? "", r.check?.note ?? ""]);
+        doneCount(r), r.check?.task ?? "", r.check?.result ?? "", r.check?.score ?? "", r.check?.note ?? "",
+        r.w ? new Date(r.w.created_at).toLocaleString("mn-MN") : "", r.w?.reason ?? ""]);
       const csv = "\ufeff" + [head, ...lines].map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -400,6 +442,8 @@ function checkDialog(c, r) {
   };
   const draw = () => {
     openDlg(`<div class="row"><h2 class="grow" style="margin:0">${esc(r.name)} <span class="muted small">${esc(r.sisi)}</span></h2><button id="x">✕</button></div>
+      ${r.w ? `<div class="notice">W хүсэлт илгээсэн: ${esc(new Date(r.w.created_at).toLocaleString("mn-MN"))}${r.w.reason ? `<br>Шалтгаан: ${esc(r.w.reason)}` : ""}
+        <div style="margin-top:6px"><button class="link danger" id="wclr">W хүсэлтийг устгах</button></div></div>` : ""}
       <p>Хийсэн: <b>${done.length} / ${c.required}</b> ${done.length >= c.required ? `<span class="pill ok">хангасан</span>` : `<span class="pill warn">дутуу</span>`}</p>
       <p class="small muted">${done.map(t => `${t}${r.marks[t] != null ? ` (${r.marks[t]}%)` : ""}`).join(", ") || "Тэмдэглэсэн даалгавар алга"}</p>
       <div id="pickBox">${pickedHtml()}</div>`);
@@ -407,6 +451,10 @@ function checkDialog(c, r) {
     const doPick = async (task) => {
       const t = await teacherCall("hw_t_pick", { p_course: c.id, p_sisi: r.sisi, p_task: task ?? null });
       r.check = { task: t, result: null, score: null, note: null, graded: false }; draw();
+    };
+    if ($("#wclr")) $("#wclr").onclick = async () => {
+      if (!confirm("W хүсэлтийг устгах уу? Оюутан дахин илгээх боломжтой болно.")) return;
+      await teacherCall("hw_t_w_clear", { p_course: c.id, p_sisi: r.sisi }); r.w = null; draw();
     };
     if ($("#pick")) $("#pick").onclick = () => doPick(null);
     if ($("#manual")) $("#manual").onchange = e => e.target.value && doPick(+e.target.value);
@@ -437,6 +485,8 @@ function courseDialog(c) {
     </div>
     <label>Даалгаврын нэрс (заавал биш, мөр бүрт нэг)</label>
     <textarea id="tt" style="min-height:100px" placeholder="Хоосон бол “Гэрийн даалгавар 1, 2, …”">${esc(titles.join("\n"))}</textarea>
+    <label>W үнэлгээний журмын заалт (оюутанд харагдана)</label>
+    <textarea id="wrule" style="min-height:90px;font-family:inherit;font-size:14px">${esc(c?.w_rule || "")}</textarea>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="act" ${c?.active === false ? "" : "checked"}> Оюутанд нээлттэй</label>
     <div class="err" id="err"></div>
     <div class="row" style="margin-top:10px"><button class="primary" id="ok">Хадгалах</button><button id="cancel">Болих</button></div>`);
@@ -448,6 +498,7 @@ function courseDialog(c) {
       const id = await rpc("hw_t_save_course", { p_pass: tp(), p_id: c?.id ?? null, p_code: $("#code").value, p_name: $("#name").value,
         p_task_count: +$("#tc").value, p_required: +$("#rq").value, p_points: +$("#pt").value,
         p_titles: tt.length ? tt : null, p_active: $("#act").checked });
+      await rpc("hw_t_set_w_rule", { p_pass: tp(), p_course: id, p_rule: $("#wrule").value });
       store.setItem("tcourse", id); closeDlg(); teacherHome();
     } catch (ex) { $("#err").textContent = ex.message; }
   };
