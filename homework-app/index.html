@@ -492,6 +492,7 @@ function courseDialog(c) {
     <div class="row" style="margin-top:10px"><button class="primary" id="ok">Хадгалах</button><button id="cancel">Болих</button></div>`);
   $("#cancel").onclick = closeDlg;
   $("#ok").onclick = async () => {
+    if (!$("#code").value.trim() || !$("#name").value.trim()) { $("#err").textContent = "Хичээлийн код, нэрийг заавал бөглөнө үү."; return; }
     const tt = $("#tt").value.split(/\r?\n/).map(s => s.trim());
     while (tt.length && !tt[tt.length - 1]) tt.pop();
     try {
